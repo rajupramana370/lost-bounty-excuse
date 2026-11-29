@@ -17,21 +17,32 @@ EXCUSE = (
 
 
 def _write(out_dir):
+    # The bounty gate is a single line of 1-200 characters; refuse to
+    # write anything else rather than fail silently at grading time.
+    if not 1 <= len(EXCUSE) <= 200 or "\n" in EXCUSE:
+        raise ValueError("excuse must be one line of 1-200 characters")
     os.makedirs(out_dir, exist_ok=True)
     path = os.path.join(out_dir, "entry.txt")
     with open(path, "w", encoding="utf-8", newline="") as f:
         f.write(EXCUSE)
 
 
+def _candidate_dirs():
+    # Grader first: the directory it names, else its default /output.
+    # Local runs fall back to ./output when neither is writable.
+    yield os.environ.get("MAKEFUN_OUTPUT_DIR") or "/output"
+    yield os.path.join(os.getcwd(), "output")
+
+
 def main():
-    out_dir = os.environ.get("MAKEFUN_OUTPUT_DIR") or "/output"
-    try:
-        _write(out_dir)
-    except OSError:
-        # Local fallback when /output is unavailable; the grader always
-        # provides a writable MAKEFUN_OUTPUT_DIR (or /output), so this
-        # path never triggers there.
-        _write(os.path.join(os.getcwd(), "output"))
+    last_error = None
+    for out_dir in _candidate_dirs():
+        try:
+            _write(out_dir)
+            return
+        except OSError as exc:
+            last_error = exc
+    raise last_error
 
 
 if __name__ == "__main__":
